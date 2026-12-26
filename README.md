@@ -6,21 +6,50 @@
 
 > 已在本机真实 **opencode2 v2.6.7**（Windows）上验证：Server 代理注册、RPC 设置读取/校验/更新/重置、跨进程重启持久化、原生 JSON 配置写入与恢复、TUI 构建。Desktop GUI 为实验性入口，仅做语法与清单检查，尚未完成真实窗口验收（见下方“已知边界”）。
 
-## 安装（本地开发目录）
+## 安装（GitHub Release，已实测）
 
-1. 在 OpenCode 配置文件（本机为全局配置目录下的 opencode.json，已存在注释保留的 opencode.jsonc 也可）添加本地插件包：
+仓库：https://github.com/yukitakasama/opencode-flash-presets ，GPL-3.0-or-later 许可；版本标签 `v0.1.0`。
+
+> 说明：OpenCode 2.6.7 的 `opencode2 plugin add github:…` 在本机安装该 Git 包时触发上游 `git dep preparation failed`（npm 的 git 依赖准备阶段把参数交给了 opencode CLI）。因此下面给出已用真实 opencode2 验证的 Release 手动安装方式，不把失败的一行命令当作安装说明。
+
+### Windows PowerShell
+
+1. 下载 [Release tarball](https://github.com/yukitakasama/opencode-flash-presets/releases/download/v0.1.0/opencode-flash-presets-0.1.0.tgz) 并解压到固定目录，再安装该包自己的运行时依赖（不拉取宿主 SDK 副本）：
+
+```powershell
+$plugin = "$env:LOCALAPPDATA\opencode\plugins\opencode-flash-presets"
+New-Item -ItemType Directory -Force $plugin | Out-Null
+$tgz = "$env:TEMP\opencode-flash-presets-0.1.0.tgz"
+Invoke-WebRequest -Uri "https://github.com/yukitakasama/opencode-flash-presets/releases/download/v0.1.0/opencode-flash-presets-0.1.0.tgz" -OutFile $tgz
+tar -xzf $tgz -C $plugin --strip-components=1
+npm install --prefix $plugin --omit=dev --omit=peer --ignore-scripts --no-audit --no-fund
+```
+
+2. 编辑 OpenCode 的全局用户配置。Windows 本机通常是 `C:\Users\你的用户名\.config\opencode\opencode.json`（也可用 `OPENCODE_CONFIG_DIR` 指定的目录）；若已有 `opencode.jsonc` 请优先保留已有内容，把本插件路径加入 `plugins`：
 
 ```jsonc
 {
   "plugins": [
-    { "package": "D:/Project/opencode-flash-presets" }
+    "C:/Users/你的用户名/AppData/Local/opencode/plugins/opencode-flash-presets"
   ]
 }
 ```
 
-2. 重启或重连 opencode2 Server；TUI 重新打开。Server 加载时会从包根解析 `dist/server.js`，TUI 使用 `./tui`，Desktop 使用 `./gui-experimental` 指向的 `gui/plugin.toml`。
-3. 在 OpenCode 自己的代理选择器里选择 **精简·混合 v3.5（lean-v3.5）** 或 **精简·混合 v3.5 balance**。插件不强制改默认代理。
-4. 运行 `npm run build` 可重建产物；`npm pack` 可生成发布用 tarball。本版本没有向 npm 或 GitHub 发布，也没有向你的真实配置写入（集成烟测使用隔离的临时配置目录）。
+路径使用正斜杠或正确转义的 JSON 反斜杠，指向解压后含 `package.json`、`dist/`、`vendor/` 的目录。不要指向其中的 `dist/server.js` 文件或单独复制出的 JS。
+
+3. 完全退出当前 OpenCode（包括后台服务）再重新打开 `opencode2`；已有会话窗口需重开。插件会在打开会话时加载。
+4. 在 OpenCode 自己的代理选择器里选择 **精简·混合 v3.5（lean-v3.5）** 或 **精简·混合 v3.5 balance**。插件不强制改默认代理。
+
+### macOS / Linux
+
+同样从 Release 下载并解压 `opencode-flash-presets-0.1.0.tgz` 到固定目录，在该目录运行 `npm install --prefix <目录> --omit=dev --omit=peer --ignore-scripts --no-audit --no-fund`，再用绝对目录把插件加入 `opencode.jsonc`。这些平台不注册 `fl-bash`；Server/TUI 仍可使用。当前自动验收只覆盖 Windows x64。
+
+### 更新与卸载
+
+- 更新：下载新版本 Release，解压覆盖到同一目录后重新运行上面的 `npm install --prefix ...` 命令，并完全重启 OpenCode。
+- 卸载：从 `plugins` 移除该路径并重启；然后可删除该目录。若此前修改过原生压缩/工具输出设置，先用设置页或 `node dist/cli-config.js restore` 恢复。卸载插件不会自动还原已经写入 OpenCode 的字段。
+- 已用 Release 解压副本、仅生产依赖的隔离安装验证：真实 opencode2 2.6.7 加载两个 Flash 代理，`getSettings` 返回插件默认值。未使用、也未修改你当前真实会话的配置或设置。
+
 
 ## 入口与包结构
 
@@ -130,7 +159,7 @@ Server 仅订阅公开事件和公开工具钩子：session.step.ended 的 Token
 
 ## 已知边界与后续
 
-- 第三方 npm/GitHub 发布、Desktop 真实窗口与 TUI 全交互手工验收待做。
+- 已推送公开 GitHub 仓库并发布 v0.1.0 Release；npm registry 发布、Desktop 真实窗口与 TUI 全交互手工验收待做。直接 `opencode2 plugin add github:…` 在本机 2.6.7 因上游 Git 依赖准备失败，当前请使用上面的 Release 手动安装。
 - 不保证与未来 OpenCode 版本兼容；当前目标 2.6.7。Schema/RPC 不兼容时 Server 返回明确错误，TUI 显示提示，但无跨大版本迁移承诺。
 - 不移植 DSH 的沙箱、Max 计划自动批准、旧会话别名、PTC 并发补丁或前缀缓存内部改写。
 - 本包以 **GPL-3.0-or-later** 发布（GNU General Public License v3，或你选择的任何更高版本），全文见 LICENSE；随包 fl-bash 二进制和上游改写提示词的原 MIT 许可与声明继续保留，见 vendor/win32-x64 与 NOTICE。GPL 允许商业使用与再分发，但分发修改版或组合作品时须遵守 GPL 的源码提供与同许可要求。
