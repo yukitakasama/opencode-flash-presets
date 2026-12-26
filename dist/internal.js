@@ -168,7 +168,7 @@ var PlanController = class {
     s.mode = mode;
     s.ready = false;
     s.explicit = true;
-    s.approvedAt = void 0;
+    delete s.approvedAt;
     this.sessions.set(sessionID, s);
     await this.save();
     return { ok: true, session: { ...s } };

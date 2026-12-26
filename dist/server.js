@@ -979,7 +979,7 @@ var PlanController = class {
     s.mode = mode;
     s.ready = false;
     s.explicit = true;
-    s.approvedAt = void 0;
+    delete s.approvedAt;
     this.sessions.set(sessionID, s);
     await this.save();
     return { ok: true, session: { ...s } };
@@ -1067,6 +1067,38 @@ var index_default = Plugin.define({
         }
       }, 800);
     };
+    async function reloadSettings() {
+      try {
+        storedRaw = await ctx.storage.get(KEYS.settings);
+        effective = buildEffective(storedRaw, rawOptions, env);
+      } catch {
+      }
+    }
+    async function reloadPlanner() {
+      try {
+        planner.load(await ctx.storage.get(KEYS.plan));
+      } catch {
+      }
+    }
+    async function reloadAll() {
+      await reloadSettings();
+      await reloadPlanner();
+    }
+    async function reloadInsights() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = void 0;
+        try {
+          await ctx.storage.set(KEYS.insights, insights.toJSON());
+        } catch {
+        }
+      }
+      try {
+        const raw = await ctx.storage.get(KEYS.insights);
+        if (raw) insights.load(raw);
+      } catch {
+      }
+    }
     let rpcReg;
     let abort = new AbortController();
     const emit = async (name, data) => {
@@ -1090,7 +1122,8 @@ var index_default = Plugin.define({
     if (effective.platform.win32x64) {
       const commandSchema = { type: "object", properties: { command: { type: "string", description: "Bash command to execute with the bundled fl-bash engine" }, workdir: { type: "string", description: "Optional working directory; defaults to the session workspace" }, timeoutMs: { type: "integer", description: "Timeout in milliseconds (1000-600000)" }, run_in_background: { type: "boolean", description: "Start a background job and return its job id" } }, required: ["command"], additionalProperties: false };
       await ctx.tool.transform((editor) => {
-        editor.add({ name: "fl_bash", description: "Execute a non-interactive Bash command using the bundled Windows x64 fl-bash engine. Subject to OpenCode shell permission checks. Use background mode for long jobs and read them with fl_job_output.", input: commandSchema, options: { codemode: false }, execute: async (input, tctx) => {
+        editor.add({ name: "fl_bash", description: "Execute a non-interactive Bash command using the bundled Windows x64 fl-bash engine. Subject to OpenCode shell permission checks. Use background mode for long jobs and read them with fl_job_output.", input: commandSchema, output: { type: "object", additionalProperties: true }, options: { codemode: false }, execute: async (input, tctx) => {
+          await reloadSettings();
           const f = effective.settings.features.flBash;
           if (!f.enabled || !effective.platform.win32x64) throw new Error("fl-bash \u5DF2\u88AB\u8BBE\u7F6E\u7981\u7528");
           if (!isFlash(tctx.agent)) throw new Error("fl_bash \u53EA\u5BF9 Flash \u9884\u8BBE\u4EE3\u7406\u5F00\u653E");
@@ -1099,7 +1132,7 @@ var index_default = Plugin.define({
           if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1e3 || timeoutMs > 6e5) throw new Error("timeoutMs \u5FC5\u987B\u5728 1000-600000 \u4E4B\u95F4");
           const workspace = ctx.location?.directory || process.cwd();
           const cwd = input.workdir ? path4.resolve(workspace, input.workdir) : workspace;
-          await ctx.permission.assert({ sessionID: tctx.sessionID, agent: tctx.agent, action: "shell", resources: [input.command], save: false, metadata: { source: "flash-presets.fl_bash" } });
+          await ctx.permission.assert({ sessionID: tctx.sessionID, agent: tctx.agent, action: "shell", resources: [input.command], metadata: { source: "flash-presets.fl_bash" } });
           if (input.run_in_background === true) {
             const job = await bash.startBackground(input.command, cwd, timeoutMs);
             insights.setBackground(tctx.sessionID, bash.list().filter((j) => j.status === "running").length);
@@ -1110,12 +1143,14 @@ var index_default = Plugin.define({
           const content = (r.stdout + (r.stderr ? "\n[stderr]\n" + r.stderr : "")).trimEnd();
           return { output: { exitCode: r.exitCode, stdout: r.stdout, stderr: r.stderr, timedOut: r.timedOut, truncated: r.truncated, durationMs: r.durationMs, cwd }, content: content || "(no output; exit " + String(r.exitCode) + ")" };
         } });
-        editor.add({ name: "fl_job_list", description: "List fl-bash background jobs owned by this server process.", input: { type: "object", properties: {}, additionalProperties: false }, options: { codemode: false }, execute: async (_input, tctx) => {
+        editor.add({ name: "fl_job_list", description: "List fl-bash background jobs owned by this server process.", input: { type: "object", properties: {}, additionalProperties: false }, output: { type: "object", additionalProperties: true }, options: { codemode: false }, execute: async (_input, tctx) => {
+          await reloadSettings();
           if (!isFlash(tctx.agent) || !effective.settings.features.flBash.enabled) throw new Error("fl-bash \u4E0D\u53EF\u7528");
           const jobs = bash.list();
           return { output: { jobs }, content: jobs.length ? jobs.map((j) => j.id + " " + j.status + " exit=" + j.exitCode).join("\n") : "No background jobs." };
         } });
-        editor.add({ name: "fl_job_output", description: "Read bounded output from an fl-bash background job, starting at a character offset.", input: { type: "object", properties: { jobId: { type: "string" }, offset: { type: "integer", minimum: 0 } }, required: ["jobId"], additionalProperties: false }, options: { codemode: false }, execute: async (input, tctx) => {
+        editor.add({ name: "fl_job_output", description: "Read bounded output from an fl-bash background job, starting at a character offset.", input: { type: "object", properties: { jobId: { type: "string" }, offset: { type: "integer", minimum: 0 } }, required: ["jobId"], additionalProperties: false }, output: { type: "object", additionalProperties: true }, options: { codemode: false }, execute: async (input, tctx) => {
+          await reloadSettings();
           if (!isFlash(tctx.agent) || !effective.settings.features.flBash.enabled) throw new Error("fl-bash \u4E0D\u53EF\u7528");
           const r = bash.output(input.jobId, input.offset ?? 0);
           if (!r.ok) throw new Error(r.error);
@@ -1123,7 +1158,8 @@ var index_default = Plugin.define({
           saveInsights();
           return { output: r, content: r.text || "(no output yet)" };
         } });
-        editor.add({ name: "fl_job_kill", description: "Stop an fl-bash background job and its child process tree.", input: { type: "object", properties: { jobId: { type: "string" } }, required: ["jobId"], additionalProperties: false }, options: { codemode: false }, execute: async (input, tctx) => {
+        editor.add({ name: "fl_job_kill", description: "Stop an fl-bash background job and its child process tree.", input: { type: "object", properties: { jobId: { type: "string" } }, required: ["jobId"], additionalProperties: false }, output: { type: "object", additionalProperties: true }, options: { codemode: false }, execute: async (input, tctx) => {
+          await reloadSettings();
           if (!isFlash(tctx.agent) || !effective.settings.features.flBash.enabled) throw new Error("fl-bash \u4E0D\u53EF\u7528");
           const r = bash.stop(input.jobId);
           if (!r.ok) throw new Error(r.error);
@@ -1134,6 +1170,7 @@ var index_default = Plugin.define({
       });
     }
     await ctx.session.hook("prompt", async (event) => {
+      await reloadAll();
       const s = planner.get(event.sessionID);
       if (s) s.ready = false;
       gate.markUserTurn(event.sessionID);
@@ -1141,6 +1178,7 @@ var index_default = Plugin.define({
       saveInsights();
     });
     await ctx.session.hook("context", async (event) => {
+      await reloadAll();
       const sessionID = String(event.sessionID);
       const flash = isFlash(event.agent);
       if (effective.platform.win32x64) {
@@ -1160,6 +1198,7 @@ var index_default = Plugin.define({
       }
     });
     await ctx.session.hook("experimental.idle", async (event) => {
+      await reloadAll();
       const sessionID = String(event.sessionID);
       let info;
       try {
@@ -1209,6 +1248,7 @@ var index_default = Plugin.define({
     await ctx.tool.hook("execute.after", async (event) => {
       const start = toolStarts.get(String(event.id));
       toolStarts.delete(String(event.id));
+      await reloadSettings();
       if (!effective.settings.features.telemetry.enabled) return;
       insights.recordTool(String(event.sessionID), event.tool, Date.now() - (start?.at ?? Date.now()), event.status === "error");
       if (event.status === "completed" && ["shell", "fl_bash"].includes(event.tool)) {
@@ -1227,8 +1267,12 @@ var index_default = Plugin.define({
     const config = new ContextConfigManager({ env });
     const snapshotSettings = () => ({ settings: effective.settings, locks: effective.locks, platform: effective.platform, warnings: [...effective.settings.features.deliveryGate.enabled ? ["\u4EA4\u4ED8\u95E8\u542F\u7528\u65F6\u4F1A\u5728 Server \u7528\u6237\u6743\u9650\u4E0B\u81EA\u52A8\u8FD0\u884C\u5DE5\u4F5C\u533A\u7684 verify \u811A\u672C\uFF0C\u4E0D\u662F DSH \u6C99\u7BB1"] : []] });
     rpcReg = await ctx.rpc.register(FlashPresetsRpc, {
-      getSettings: async () => snapshotSettings(),
+      getSettings: async () => {
+        await reloadSettings();
+        return snapshotSettings();
+      },
       updateFeatures: async (input) => {
+        await reloadSettings();
         const result = validateFeaturePatch(effective.settings, input.patch, effective.locks);
         if (!result.ok) return { ok: false, error: { code: "invalid", message: result.error } };
         storedRaw = { schemaVersion: 1, features: result.features };
@@ -1255,11 +1299,15 @@ var index_default = Plugin.define({
         if (r.ok) await emit("contextChanged", { config: r.config });
         return r;
       },
-      getPlanMode: async (input) => ({ sessionID: input.sessionID, mode: planner.activeMode(input.sessionID), session: planner.get(input.sessionID) ?? null }),
+      getPlanMode: async (input) => {
+        await reloadPlanner();
+        return { sessionID: input.sessionID, mode: planner.activeMode(input.sessionID), session: planner.get(input.sessionID) ?? null };
+      },
       setPlanMode: async (input) => {
         const mode = input.mode;
         if (!["off", "light", "assess"].includes(mode)) return { ok: false, error: { code: "invalid_mode", message: "\u8BA1\u5212\u6863\u4F4D\u5FC5\u987B\u662F off\u3001light \u6216 assess" } };
         if (mode !== "off" && !effective.settings.features.planMode.enabled) return { ok: false, error: { code: "disabled", message: "\u8BA1\u5212\u6A21\u5F0F\u8BBE\u7F6E\u5DF2\u5173\u95ED" } };
+        await reloadPlanner();
         let info;
         try {
           info = await ctx.session.get({ sessionID: input.sessionID });
@@ -1272,6 +1320,7 @@ var index_default = Plugin.define({
         return r;
       },
       approvePlan: async (input) => {
+        await reloadPlanner();
         const r = await planner.approve(input.sessionID);
         if (!r.ok) return r;
         try {
@@ -1283,10 +1332,12 @@ var index_default = Plugin.define({
         }
       },
       getInsights: async (input) => {
+        await reloadInsights();
         if (input?.sessionID) return { ok: true, ...insights.snapshot(String(input.sessionID)) };
         return { ok: true, generatedAt: Date.now(), evidence: null, sessions: insights.sessions.size, telemetry: effective.settings.features.telemetry.enabled };
       },
       runGateNow: async (input) => {
+        await reloadSettings();
         let info;
         try {
           info = await ctx.session.get({ sessionID: input.sessionID });

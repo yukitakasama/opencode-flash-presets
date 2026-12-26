@@ -1,6 +1,6 @@
 {
   "name": "opencode-flash-presets",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Flash efficiency presets and settings workbench for OpenCode v2",
   "type": "module",
   "license": "GPL-3.0-or-later",

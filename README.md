@@ -4,23 +4,23 @@
 
 它不是 [dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets) 的替换或改名版：原项目保持原样；本包独立构建、独立版本、独立存储。旧 DSH 会话、旧预设 ID、设置文件不会自动迁移。
 
-> 已在本机真实 **opencode2 v2.6.7**（Windows）上验证：Server 代理注册、RPC 设置读取/校验/更新/重置、跨进程重启持久化、原生 JSON 配置写入与恢复、TUI 构建。Desktop GUI 为实验性入口，仅做语法与清单检查，尚未完成真实窗口验收（见下方“已知边界”）。
+> **v0.1.1 修复了 v0.1.0 真机验收发现的缺陷**：TUI 返回导航/工作区路径/洞察入口、`fl_bash` 权限请求与工具输出 schema、计划模式跨插件实例热生效及 RPC JSON 序列化、统计证据跨实例读取。已在本机真实 **opencode2 v2.6.7**（Windows）隔离环境验证：两个预设在 TUI 可用且能打开/切换/返回；`fl_bash` 真实执行；计划阶段真实 `write` 被宿主权限钩子拒绝、批准后允许；交付门真实 `verify.ps1` 失败后自动回灌并修复通过；统计和验收证据在重启后保留。Desktop 1.1.1 `--plugin-index` 已识别本 GUI 为 contract 1.22 Dev On 并注册 `flash-presets.flash-insights` 面板；真实窗口交互由用户验收。详见 [验证记录](docs/验证记录.md)。
 
 ## 安装（GitHub Release，已实测）
 
-仓库：https://github.com/yukitakasama/opencode-flash-presets ，GPL-3.0-or-later 许可；版本标签 `v0.1.0`。
+仓库：https://github.com/yukitakasama/opencode-flash-presets ，GPL-3.0-or-later 许可；版本标签 `v0.1.1`。
 
 > 说明：OpenCode 2.6.7 的 `opencode2 plugin add github:…` 在本机安装该 Git 包时触发上游 `git dep preparation failed`（npm 的 git 依赖准备阶段把参数交给了 opencode CLI）。因此下面给出已用真实 opencode2 验证的 Release 手动安装方式，不把失败的一行命令当作安装说明。
 
 ### Windows PowerShell
 
-1. 下载 [Release tarball](https://github.com/yukitakasama/opencode-flash-presets/releases/download/v0.1.0/opencode-flash-presets-0.1.0.tgz) 并解压到固定目录，再安装该包自己的运行时依赖（不拉取宿主 SDK 副本）：
+1. 下载 [Release tarball](https://github.com/yukitakasama/opencode-flash-presets/releases/download/v0.1.1/opencode-flash-presets-0.1.1.tgz) 并解压到固定目录，再安装该包自己的运行时依赖（不拉取宿主 SDK 副本）：
 
 ```powershell
 $plugin = "$env:LOCALAPPDATA\opencode\plugins\opencode-flash-presets"
 New-Item -ItemType Directory -Force $plugin | Out-Null
-$tgz = "$env:TEMP\opencode-flash-presets-0.1.0.tgz"
-Invoke-WebRequest -Uri "https://github.com/yukitakasama/opencode-flash-presets/releases/download/v0.1.0/opencode-flash-presets-0.1.0.tgz" -OutFile $tgz
+$tgz = "$env:TEMP\opencode-flash-presets-0.1.1.tgz"
+Invoke-WebRequest -Uri "https://github.com/yukitakasama/opencode-flash-presets/releases/download/v0.1.1/opencode-flash-presets-0.1.1.tgz" -OutFile $tgz
 tar -xzf $tgz -C $plugin --strip-components=1
 npm install --prefix $plugin --omit=dev --omit=peer --ignore-scripts --no-audit --no-fund
 ```
@@ -42,7 +42,7 @@ npm install --prefix $plugin --omit=dev --omit=peer --ignore-scripts --no-audit 
 
 ### macOS / Linux
 
-同样从 Release 下载并解压 `opencode-flash-presets-0.1.0.tgz` 到固定目录，在该目录运行 `npm install --prefix <目录> --omit=dev --omit=peer --ignore-scripts --no-audit --no-fund`，再用绝对目录把插件加入 `opencode.jsonc`。这些平台不注册 `fl-bash`；Server/TUI 仍可使用。当前自动验收只覆盖 Windows x64。
+同样从 Release 下载并解压 `opencode-flash-presets-0.1.1.tgz` 到固定目录，在该目录运行 `npm install --prefix <目录> --omit=dev --omit=peer --ignore-scripts --no-audit --no-fund`，再用绝对目录把插件加入 `opencode.jsonc`。这些平台不注册 `fl-bash`；Server/TUI 仍可使用。当前自动验收只覆盖 Windows x64。
 
 ### 更新与卸载
 
@@ -148,18 +148,18 @@ Server 仅订阅公开事件和公开工具钩子：session.step.ended 的 Token
 
 ## TUI 与 Desktop GUI
 
-- TUI：/flash-presets 打开只读概览路由；/flash-settings 打开交互菜单修改插件设置（确认危险项、数值校验、环境锁反馈）；/flash-context 修改原生全局字段与恢复；/flash-plan … 切换/确认计划；/flash-verify 主动验收；在会话中可查看效率与验收页签。TUI 使用主机 Dialogs/Routes/Toasts，需通过 opencode2 自带渲染器运行。
-- Desktop GUI：gui/plugin.toml 声明契约 1.22，能力仅 server-rpc。AddSettingsPage 提供“预设与自动化 / 全局上下文 / 效率与验收”页与滑块，原生 compaction 更新仅在 slider committed 时发出；AddPanel 为会话提供 Flash 效率与验收面板。状态全部经 RPC 读取 Server，GUI 不直接写配置、不保存第二份设置。实验 API 与已安装 @opencode/plugin 生成声明版本（1.23）可能变动；GUI 尚未在真实 Desktop 窗口运行验收，可能出现视图属性/运行时 API 差异，不应视为稳定已完成的功能。Server/TUI/CLI 不依赖 GUI。
+- TUI：`/flash-presets` 打开概览路由（按 `q` 或 `Esc` 返回原路由）；`/flash-settings` 打开交互菜单修改插件设置（开关、数值校验、环境锁反馈）；`/flash-context` 修改原生全局字段与恢复（数值输入在提交时校验）；`/flash-insights` 打开效率与验收页（会话中读取该会话，否则显示未绑定提示）；`/flash-plan …` 切换/确认计划；`/flash-verify` 主动验收。TUI 使用主机 Dialogs/Routes/Toasts，已通过 opencode2 自带渲染器实际跑通路由、设置开关与原生阈值写入。
+- Desktop GUI：gui/plugin.toml 声明契约 1.22，能力仅 server-rpc。AddSettingsPage 提供“预设与自动化 / 全局上下文 / 效率与验收”页与滑块，原生 compaction 更新仅在 slider committed 时发出；AddPanel 为会话提供 Flash 效率与验收面板。状态全部经 RPC 读取 Server，GUI 不直接写配置、不保存第二份设置。已用实际 Desktop 1.1.1 的 `--plugin-index --plugin-dir <本仓库>/gui` 验证插件成功加载并注册面板；AddSettingsPage 的注册不抛错但该诊断不列出设置页。真实窗口中的布局、控件事件与 RPC 交互由用户做最终验收，实验 API 可能变动，不把它视为已完成全部交互验收。Server/TUI/CLI 不依赖 GUI。
 
 ## 验证
 
 `npm run verify`：TypeScript 零错误、esbuild 构建、node:test。测试覆盖设置默认/范围/环境锁/优先级/原型安全、JSONC 注释保留/映射/继承/冲突/恢复、计划状态机、统计零分母与真假证据、交付门回退与预算、环境清洗、真实随包 exe 的 Unicode/退出码/超时/后台任务与真实 verify.sh 通过。
 
-另已在隔离临时配置上对真实 opencode2 2.6.7 手工烟测（未写用户真实配置）：Server 成功加载、/api/agent 列出两个 Flash 代理与提示、真实 RPC 读取默认与非法补丁拒绝、更新/重置与重启后持久化、context RPC 写入 buffer=75%/keep=20000/max_bytes=8192 保留注释与插件配置并能恢复。Desktop GUI 真实渲染与 TUI 在交互终端的完整键盘流程尚未完成实测，详见 docs/验证记录.md。
+另已在隔离临时配置、临时数据目录和临时工作区对真实 opencode2 2.6.7 手工烟测（未写用户真实配置）：Server 成功加载、/api/agent 列出两个 Flash 代理与提示、真实 RPC 读取默认与非法补丁拒绝、更新/重置与重启后持久化、context RPC 写入 buffer=75%/keep=20000/max_bytes=8192 保留注释与插件配置并能恢复。使用本地可控的 OpenAI-compatible mock 模型（仅测试夹具，不随包发行）实际走宿主工具管线验证了 `fl_bash`、计划权限、批准后继续、交付门失败回灌与通过、工具/Token/证据统计及重启恢复。Desktop GUI 真实窗口交互由用户验收；详见 docs/验证记录.md。
 
 ## 已知边界与后续
 
-- 已推送公开 GitHub 仓库并发布 v0.1.0 Release；npm registry 发布、Desktop 真实窗口与 TUI 全交互手工验收待做。直接 `opencode2 plugin add github:…` 在本机 2.6.7 因上游 Git 依赖准备失败，当前请使用上面的 Release 手动安装。
+- 已推送公开 GitHub 仓库并发布 v0.1.1 Release（修复 v0.1.0 真机缺陷）；npm registry 发布未做，Desktop 真实窗口布局/交互由用户最终验收。直接 `opencode2 plugin add github:…` 在本机 2.6.7 因上游 Git 依赖准备失败，当前请使用上面的 Release 手动安装。
 - 不保证与未来 OpenCode 版本兼容；当前目标 2.6.7。Schema/RPC 不兼容时 Server 返回明确错误，TUI 显示提示，但无跨大版本迁移承诺。
 - 不移植 DSH 的沙箱、Max 计划自动批准、旧会话别名、PTC 并发补丁或前缀缓存内部改写。
 - 本包以 **GPL-3.0-or-later** 发布（GNU General Public License v3，或你选择的任何更高版本），全文见 LICENSE；随包 fl-bash 二进制和上游改写提示词的原 MIT 许可与声明继续保留，见 vendor/win32-x64 与 NOTICE。GPL 允许商业使用与再分发，但分发修改版或组合作品时须遵守 GPL 的源码提供与同许可要求。

@@ -44,7 +44,7 @@ test('context config validates ranges and can clear fields to inherit', async ()
 test('plan state machine requires readiness and explicit approval', async () => {
   const p = new PlanController(); await p.initialize('s1', 'off');
   assert.equal((await p.approve('s1')).ok, false);
-  let r = await p.set('s1', 'light'); assert.equal(r.ok, true); assert.equal(p.isPlanning('s1'), true);
+  let r = await p.set('s1', 'light'); assert.equal(r.ok, true); assert.equal(p.isPlanning('s1'), true); assert.deepEqual(JSON.parse(JSON.stringify(r)), r); assert.equal(Object.hasOwn(r.session, 'approvedAt'), false);
   assert.equal((await p.approve('s1')).error.code, 'not_ready');
   assert.equal(await p.modelIdle('s1'), true); assert.equal(await p.modelIdle('s1'), false);
   r = await p.approve('s1'); assert.equal(r.ok, true); assert.equal(p.isPlanning('s1'), false); assert.equal(r.session.approvedAt !== undefined, true);

@@ -17,7 +17,7 @@ export class PlanController {
   isPlanning(sessionID: string): boolean { const m = this.activeMode(sessionID); return m === 'light' || m === 'assess'; }
   async set(sessionID: string, mode: PlanMode): Promise<PlanResult> {
     if (typeof sessionID !== 'string' || !sessionID) return fail('invalid_session', '缺少会话'); if (!modes.has(mode)) return fail('invalid_mode', '计划档位必须是 off、light 或 assess');
-    const s = this.sessions.get(sessionID) ?? { sessionID, mode: 'off', ready: false, explicit: false, initialized: true }; s.mode = mode; s.ready = false; s.explicit = true; s.approvedAt = undefined; this.sessions.set(sessionID, s); await this.save(); return { ok: true, session: { ...s } };
+    const s = this.sessions.get(sessionID) ?? { sessionID, mode: 'off', ready: false, explicit: false, initialized: true }; s.mode = mode; s.ready = false; s.explicit = true; delete s.approvedAt; this.sessions.set(sessionID, s); await this.save(); return { ok: true, session: { ...s } };
   }
   async modelIdle(sessionID: string): Promise<boolean> { const s = this.sessions.get(sessionID); if (!s || (s.mode !== 'light' && s.mode !== 'assess') || s.ready) return false; s.ready = true; await this.save(); return true; }
   async approve(sessionID: string, now = Date.now()): Promise<PlanResult> {

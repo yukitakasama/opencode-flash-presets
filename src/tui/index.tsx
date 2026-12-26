@@ -44,7 +44,7 @@ async function editFeatures(context: any) {
   }
 }
 async function editContext(context: any) {
-  let rpc = context.client.rpc(FlashPresetsRpc); const workspace = context.location ?? context.data.location.default();
+  let rpc = context.client.rpc(FlashPresetsRpc); const workspace = (context.location ?? context.data.location.default()).directory;
   for (;;) {
     const r = await rpc.getContextConfig({ workspace }); if (!r.ok) { showError(context, new Error(r.error?.message || '无法读取全局配置')); return; } const c = r.config;
     const options = [
@@ -84,18 +84,21 @@ export default Plugin.define({
       setTab(which); const seq = ++refreshSeq; setData({ loading: true, tab: which });
       try {
         if (which === 'overview') { const s = await rpc.getSettings({}); if (seq === refreshSeq) setData({ loading: false, tab: which, settings: s }); }
-        else if (which === 'context') { const workspace = context.location ?? context.data.location.default(); const c = await rpc.getContextConfig({ workspace }); if (seq === refreshSeq) setData({ loading: false, tab: which, context: c }); }
+        else if (which === 'context') { const workspace = (context.location ?? context.data.location.default()).directory; const c = await rpc.getContextConfig({ workspace }); if (seq === refreshSeq) setData({ loading: false, tab: which, context: c }); }
         else { const sessionID = currentSession(context); const i = sessionID ? await rpc.getInsights({ sessionID }) : await rpc.getInsights({}); if (seq === refreshSeq) setData({ loading: false, tab: which, insights: i, sessionID }); }
       } catch (e: any) { if (seq === refreshSeq) setData({ loading: false, tab: which, error: e?.message || String(e) }); }
     }
-    function open(which = tab()) { context.ui.router.navigate({ type: 'plugin', name: 'flash-presets', data: { tab: which } }); void refresh(which); }
+    let returnTo: any = { type: 'home' };
+    function leave() { context.ui.router.navigate(returnTo?.type === 'session' ? { type: 'session', sessionID: returnTo.sessionID } : returnTo?.type === 'home' ? { type: 'home' } : { type: 'home' }); }
+    function open(which = tab()) { const cur: any = context.ui.router.current(); if (cur?.type === 'session') returnTo = { type: 'session', sessionID: cur.sessionID }; else returnTo = { type: 'home' }; context.ui.router.navigate({ type: 'plugin', name: 'flash-presets', data: { tab: which } }); void refresh(which); }
+    context.keymap.layer(() => ({ mode: 'global', priority: 50, enabled: () => { const cur: any = context.ui.router.current(); return cur?.type === 'plugin' && cur?.name === 'flash-presets'; }, bindings: ['flash-presets.back', 'flash-presets.back-q'], commands: [{ id: 'flash-presets.back', title: 'Flash 预设：返回', group: 'Flash 预设', bind: 'escape', run: () => { leave(); } }, { id: 'flash-presets.back-q', title: 'Flash 预设：返回（q）', group: 'Flash 预设', bind: 'q', run: () => { leave(); } }] }));
     const unregister = context.ui.router.register({ name: 'flash-presets', render: ({ data: routeData }: any) => {
       const which = routeData?.tab || 'overview'; if (tab() !== which || data().loading && data().tab !== which) queueMicrotask(() => { void refresh(which); });
       const d = data();
       const line = (text: string, color = theme.base) => <text fg={color}>{text}</text>;
       return <box flexDirection="column" paddingLeft={2} paddingTop={1}>
         {line('Flash 预设 · OpenCode v2 设置与洞察', theme.strong)}
-        {line('页签: 1 概览与功能设置  2 全局上下文  3 效率与验收    (按 /flash-settings、/flash-context 可交互修改；Esc 返回)')}
+        {line('页签: 1 概览与功能设置  2 全局上下文  3 效率与验收    (按 /flash-settings、/flash-context 可交互修改；q 或 Esc 返回)')}
         {line('----------------------------------------------------------------------------------------', theme.weak)}
         {d.loading ? line('读取中…', theme.weak) : d.error ? line('错误: ' + d.error, '#ff6b6b') : which === 'overview' && d.settings ? <box flexDirection='column'>
           {line('生效设置（保存值 + 环境锁定 + 平台能力）')}
@@ -131,11 +134,12 @@ export default Plugin.define({
           {d.insights.telemetry === false ? line('⚠ 本地统计已在设置中关闭', '#e0b341') : null}
         </box> : null}
         {line('----------------------------------------------------------------------------------------', theme.weak)}
-        {line('/flash-settings 功能设置   /flash-context 原生上下文   /flash-plan [light|assess|off|approve]   /flash-verify 立即验收', theme.weak)}
+        {line('/flash-settings 功能设置   /flash-context 原生上下文   /flash-insights 效率与验收   /flash-plan [light|assess|off|approve]   /flash-verify 立即验收', theme.weak)}
       </box>;
     } });
     context.keymap.layer(() => ({ mode: 'global', priority: 20, commands: [
       { id: 'flash-presets.open', title: 'Flash 预设：设置与洞察', group: 'Flash 预设', palette: true, slash: { name: 'flash-presets' }, run: () => open('overview') },
+      { id: 'flash-presets.insights', title: 'Flash 预设：效率统计与验收证据', group: 'Flash 预设', palette: true, slash: { name: 'flash-insights' }, run: () => open('insights') },
       { id: 'flash-presets.settings', title: 'Flash 预设：功能设置', group: 'Flash 预设', palette: true, slash: { name: 'flash-settings' }, run: async () => { try { await editFeatures(context); void refresh('overview'); } catch (e) { showError(context, e); } } },
       { id: 'flash-presets.context', title: 'Flash 预设：原生全局上下文配置', group: 'Flash 预设', palette: true, slash: { name: 'flash-context' }, run: async () => { try { await editContext(context); void refresh('context'); } catch (e) { showError(context, e); } } },
       { id: 'flash-presets.plan', title: 'Flash 预设：切换/批准计划模式', group: 'Flash 预设', palette: true, slash: { name: 'flash-plan', arguments: true }, run: async (input: string | undefined) => {

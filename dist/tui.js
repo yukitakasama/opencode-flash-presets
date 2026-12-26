@@ -130,7 +130,7 @@ async function editFeatures(context) {
 }
 async function editContext(context) {
   let rpc = context.client.rpc(FlashPresetsRpc);
-  const workspace = context.location ?? context.data.location.default();
+  const workspace = (context.location ?? context.data.location.default()).directory;
   for (; ; ) {
     const r = await rpc.getContextConfig({ workspace });
     if (!r.ok) {
@@ -211,7 +211,7 @@ var index_default = Plugin.define({
           const s = await rpc.getSettings({});
           if (seq === refreshSeq) setData({ loading: false, tab: which, settings: s });
         } else if (which === "context") {
-          const workspace = context.location ?? context.data.location.default();
+          const workspace = (context.location ?? context.data.location.default()).directory;
           const c = await rpc.getContextConfig({ workspace });
           if (seq === refreshSeq) setData({ loading: false, tab: which, context: c });
         } else {
@@ -223,10 +223,25 @@ var index_default = Plugin.define({
         if (seq === refreshSeq) setData({ loading: false, tab: which, error: e?.message || String(e) });
       }
     }
+    let returnTo = { type: "home" };
+    function leave() {
+      context.ui.router.navigate(returnTo?.type === "session" ? { type: "session", sessionID: returnTo.sessionID } : returnTo?.type === "home" ? { type: "home" } : { type: "home" });
+    }
     function open(which = tab()) {
+      const cur = context.ui.router.current();
+      if (cur?.type === "session") returnTo = { type: "session", sessionID: cur.sessionID };
+      else returnTo = { type: "home" };
       context.ui.router.navigate({ type: "plugin", name: "flash-presets", data: { tab: which } });
       void refresh(which);
     }
+    context.keymap.layer(() => ({ mode: "global", priority: 50, enabled: () => {
+      const cur = context.ui.router.current();
+      return cur?.type === "plugin" && cur?.name === "flash-presets";
+    }, bindings: ["flash-presets.back", "flash-presets.back-q"], commands: [{ id: "flash-presets.back", title: "Flash \u9884\u8BBE\uFF1A\u8FD4\u56DE", group: "Flash \u9884\u8BBE", bind: "escape", run: () => {
+      leave();
+    } }, { id: "flash-presets.back-q", title: "Flash \u9884\u8BBE\uFF1A\u8FD4\u56DE\uFF08q\uFF09", group: "Flash \u9884\u8BBE", bind: "q", run: () => {
+      leave();
+    } }] }));
     const unregister = context.ui.router.register({ name: "flash-presets", render: ({ data: routeData }) => {
       const which = routeData?.tab || "overview";
       if (tab() !== which || data().loading && data().tab !== which) queueMicrotask(() => {
@@ -236,7 +251,7 @@ var index_default = Plugin.define({
       const line = (text, color = theme.base) => /* @__PURE__ */ jsx("text", { fg: color, children: text });
       return /* @__PURE__ */ jsxs("box", { flexDirection: "column", paddingLeft: 2, paddingTop: 1, children: [
         line("Flash \u9884\u8BBE \xB7 OpenCode v2 \u8BBE\u7F6E\u4E0E\u6D1E\u5BDF", theme.strong),
-        line("\u9875\u7B7E: 1 \u6982\u89C8\u4E0E\u529F\u80FD\u8BBE\u7F6E  2 \u5168\u5C40\u4E0A\u4E0B\u6587  3 \u6548\u7387\u4E0E\u9A8C\u6536    (\u6309 /flash-settings\u3001/flash-context \u53EF\u4EA4\u4E92\u4FEE\u6539\uFF1BEsc \u8FD4\u56DE)"),
+        line("\u9875\u7B7E: 1 \u6982\u89C8\u4E0E\u529F\u80FD\u8BBE\u7F6E  2 \u5168\u5C40\u4E0A\u4E0B\u6587  3 \u6548\u7387\u4E0E\u9A8C\u6536    (\u6309 /flash-settings\u3001/flash-context \u53EF\u4EA4\u4E92\u4FEE\u6539\uFF1Bq \u6216 Esc \u8FD4\u56DE)"),
         line("----------------------------------------------------------------------------------------", theme.weak),
         d.loading ? line("\u8BFB\u53D6\u4E2D\u2026", theme.weak) : d.error ? line("\u9519\u8BEF: " + d.error, "#ff6b6b") : which === "overview" && d.settings ? /* @__PURE__ */ jsxs("box", { flexDirection: "column", children: [
           line("\u751F\u6548\u8BBE\u7F6E\uFF08\u4FDD\u5B58\u503C + \u73AF\u5883\u9501\u5B9A + \u5E73\u53F0\u80FD\u529B\uFF09"),
@@ -270,11 +285,12 @@ var index_default = Plugin.define({
           d.insights.telemetry === false ? line("\u26A0 \u672C\u5730\u7EDF\u8BA1\u5DF2\u5728\u8BBE\u7F6E\u4E2D\u5173\u95ED", "#e0b341") : null
         ] }) : null,
         line("----------------------------------------------------------------------------------------", theme.weak),
-        line("/flash-settings \u529F\u80FD\u8BBE\u7F6E   /flash-context \u539F\u751F\u4E0A\u4E0B\u6587   /flash-plan [light|assess|off|approve]   /flash-verify \u7ACB\u5373\u9A8C\u6536", theme.weak)
+        line("/flash-settings \u529F\u80FD\u8BBE\u7F6E   /flash-context \u539F\u751F\u4E0A\u4E0B\u6587   /flash-insights \u6548\u7387\u4E0E\u9A8C\u6536   /flash-plan [light|assess|off|approve]   /flash-verify \u7ACB\u5373\u9A8C\u6536", theme.weak)
       ] });
     } });
     context.keymap.layer(() => ({ mode: "global", priority: 20, commands: [
       { id: "flash-presets.open", title: "Flash \u9884\u8BBE\uFF1A\u8BBE\u7F6E\u4E0E\u6D1E\u5BDF", group: "Flash \u9884\u8BBE", palette: true, slash: { name: "flash-presets" }, run: () => open("overview") },
+      { id: "flash-presets.insights", title: "Flash \u9884\u8BBE\uFF1A\u6548\u7387\u7EDF\u8BA1\u4E0E\u9A8C\u6536\u8BC1\u636E", group: "Flash \u9884\u8BBE", palette: true, slash: { name: "flash-insights" }, run: () => open("insights") },
       { id: "flash-presets.settings", title: "Flash \u9884\u8BBE\uFF1A\u529F\u80FD\u8BBE\u7F6E", group: "Flash \u9884\u8BBE", palette: true, slash: { name: "flash-settings" }, run: async () => {
         try {
           await editFeatures(context);
