@@ -1,0 +1,8 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "flash-presets"
+name = "Flash 预设"
+version = "0.1.0"
+contract = "1.22"
+entry = "init.js"
+description = "OpenCode Flash 预设设置、原生上下文管理与效率证据面板"
+capabilities = ["server-rpc"]

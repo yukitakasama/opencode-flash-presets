@@ -1,0 +1,16 @@
+# NOTICE
+
+opencode-flash-presets is an independent adaptation for OpenCode v2.
+
+## Package license
+
+opencode-flash-presets is licensed under GNU GPL version 3 or (at your option) any later version (GPL-3.0-or-later). The complete GPL v3 text is in the root LICENSE file. This is the license of the new plugin code and its combined distribution.
+
+## Upstream attribution and third-party components
+
+The following original components keep their own licenses; GPL-3.0-or-later does not replace or restrict the permissions granted by those licenses:
+
+The operating-rule presets are adapted from dsh-flash-presets by LarryE135 (MIT License), with DSH-only tool names and mechanisms replaced by OpenCode concepts. The bundled vendor/win32-x64/flash-sh.exe is redistributed unchanged from that project's fl-bash 1.1.7 distribution. Its own NOTICE and third-party license texts are kept beside the binary under vendor/win32-x64/.
+
+Original project: https://github.com/LarryE135/dsh-flash-presets
+The DSH plugin and its measured DSH-Bench results are not modified by this package. Performance figures from DSH do not establish OpenCode performance.

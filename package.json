@@ -1,0 +1,60 @@
+{
+  "name": "opencode-flash-presets",
+  "version": "0.1.0",
+  "description": "Flash efficiency presets and settings workbench for OpenCode v2",
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "private": false,
+  "exports": {
+    ".": "./dist/server.js",
+    "./server": "./dist/server.js",
+    "./rpc": "./dist/rpc.js",
+    "./tui": "./dist/tui.js",
+    "./gui-experimental": "./gui/plugin.toml",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "opencode-flash-presets-config": "./dist/cli-config.js"
+  },
+  "files": [
+    "dist/",
+    "gui/",
+    "presets/",
+    "vendor/",
+    "bin/",
+    "NOTICE",
+    "LICENSE",
+    "README.md",
+    "docs/"
+  ],
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "verify": "npm run typecheck && npm test",
+    "pack": "npm pack --dry-run"
+  },
+  "dependencies": {
+    "jsonc-parser": "^3.3.1",
+    "@opentui/core": "^0.9.19",
+    "@opentui/solid": "^0.9.19",
+    "solid-js": "^1.9.12"
+  },
+  "peerDependencies": {
+    "@opencode/plugin": "2.6.7"
+  },
+  "peerDependenciesMeta": {
+    "@opencode/plugin": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@opencode/plugin": "2.6.7",
+    "@types/node": "^22.15.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}
